@@ -1,0 +1,45 @@
+cat << 'EOF' > .gitignore
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle files
+.gradle/
+build/
+app/build/
+
+# Local configuration (SDK path, etc.)
+local.properties
+
+# Signing keys (never commit these)
+*.jks
+*.keystore
+
+# Android Studio / IntelliJ / VS Code
+.idea/
+*.iml
+.vscode/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+EOF
