@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cartographer.app.Phase3EngineTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-20T09:59:55.926Z" hostname="Artifex" time="0.007">
+  <properties/>
+  <testcase name="undoStackSupportsAddRemoveAndClearCommands" classname="com.cartographer.app.Phase3EngineTest" time="0.005"/>
+  <testcase name="hoverPassTrackerCountsBackAndForthRehearsals" classname="com.cartographer.app.Phase3EngineTest" time="0.0"/>
+  <testcase name="canvasTransformClampsZoomAndSnapsCardinalAngles" classname="com.cartographer.app.Phase3EngineTest" time="0.001"/>
+  <testcase name="stylusButtonHoverTapOpensRadialWheel" classname="com.cartographer.app.Phase3EngineTest" time="0.0"/>
+  <testcase name="strictPalmRejectionAcceptsOnlyStylus" classname="com.cartographer.app.Phase3EngineTest" time="0.001"/>
+  <testcase name="stylusButtonHoldAndTouchEntersEraserAndSnapsBack" classname="com.cartographer.app.Phase3EngineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

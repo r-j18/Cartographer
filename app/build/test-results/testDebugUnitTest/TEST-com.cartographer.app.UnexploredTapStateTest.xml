@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cartographer.app.UnexploredTapStateTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-20T09:59:55.991Z" hostname="Artifex" time="0.001">
+  <properties/>
+  <testcase name="two taps on same unexplored node show cue first then open field note" classname="com.cartographer.app.UnexploredTapStateTest" time="0.0"/>
+  <testcase name="tapping different unexplored node switches primed node instead of opening" classname="com.cartographer.app.UnexploredTapStateTest" time="0.0"/>
+  <testcase name="single tap on in-progress or completed node opens field note immediately" classname="com.cartographer.app.UnexploredTapStateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cartographer.app.Phase4EvaluatorsTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-20T09:59:55.935Z" hostname="Artifex" time="0.026">
+  <properties/>
+  <testcase name="t2_2_lineWeightHierarchyComparesForegroundVsLitPressure" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.005"/>
+  <testcase name="t2_3_tiltedHatchingValidatesBarrelTiltAndDensityGradient" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.003"/>
+  <testcase name="t1_1_hoverGhostingChecksPassCountAndDeviation" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.002"/>
+  <testcase name="t1_4_curveFlowValidatesBezierMatchAndSmoothness" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.003"/>
+  <testcase name="t3_2_rotatingBoxesEvaluatesStraightEdgesAndVpConvergence" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.001"/>
+  <testcase name="t2_1_taperedStrokesRequiresMonotonicPressureFalloff" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.001"/>
+  <testcase name="t3_3_cylindersConesChecksMinorAxisAlignmentAndWalls" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.0"/>
+  <testcase name="t1_2_pointToPointFlagsSlowWobbleAndRewardsFastShot" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.0"/>
+  <testcase name="guideFactoryBuildsAllElevenDrillsAcrossBothOrientationsAndStages" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.005"/>
+  <testcase name="t3_4_organicRibbonsValidatesSilhouettesAndContourWraps" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.002"/>
+  <testcase name="drillConfigHasLockedV1Defaults" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.001"/>
+  <testcase name="emptyStrokeReturnsGracefulFailureWithAnchorCue" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.0"/>
+  <testcase name="t3_1_ellipsesInPlanesChecksClosureAndMidpointTangency" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.001"/>
+  <testcase name="t1_3_superimposedTracksEvaluatesStartAndEndFrayVariance" classname="com.cartographer.app.Phase4EvaluatorsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
