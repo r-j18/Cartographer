@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cartographer Owl Rig Tuner</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, sans-serif; user-select: none; }
+  body { margin: 0; background: #26211b; color: #f3ead8; display: flex; height: 100vh; overflow: hidden; }
+  #left { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; }
+  #tabs { display: flex; gap: 6px; }
+  button { background: #3b3228; color: #f3ead8; border: 1px solid #6b5b47; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  button.active { background: #9c4a2d; border-color: #d97a54; font-weight: 600; }
+  button:hover { filter: brightness(1.12); }
+  canvas { background: #EFE3C6; border: 2px solid #6b5b47; border-radius: 6px; cursor: grab; max-width: 100%; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  #panel { width: 360px; background: #1e1a15; border-left: 1px solid #4a3f32; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #c7b497; }
+  .box { background: #2a241d; padding: 10px; border-radius: 6px; border: 1px solid #3f362b; }
+  .parts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctrl { margin-bottom: 10px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 5px; color: #dfd2bc; }
+  .numWrap { display: flex; align-items: center; gap: 4px; }
+  .nudge { padding: 1px 7px; font-size: 13px; line-height: 1.2; }
+  .num { width: 72px; background: #14110e; color: #f3ead8; border: 1px solid #594b3b; border-radius: 4px; padding: 2px 6px; font-family: monospace; font-size: 12px; text-align: right; user-select: text; }
+  .num:focus { outline: 1px solid #d97a54; }
+  .track { position: relative; height: 18px; display: flex; align-items: center; cursor: ew-resize; touch-action: none; }
+  .rail { width: 100%; height: 6px; background: #14110e; border: 1px solid #4a3f32; border-radius: 3px; position: relative; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #b55432; border-radius: 3px; pointer-events: none; }
+  .thumb { position: absolute; top: 50%; width: 14px; height: 14px; background: #f3ead8; border: 2px solid #c25b36; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; }
+  .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  textarea { width: 100%; height: 150px; background: #14110e; color: #d8e6c3; border: 1px solid #4a3f32; border-radius: 4px; padding: 8px; font-family: monospace; font-size: 11px; resize: vertical; user-select: text; }
+  .hint { font-size: 11px; color: #a89982; }
+</style>
+</head>
+<body>
+<div id="left">
+  <div id="tabs"></div>
+  <canvas id="cv" width="760" height="540"></canvas>
+  <div class="hint">Drag canvas to move part • Hold Shift on sliders for 10× fine control • Arrow keys = 1px nudge</div>
+</div>
+
+<div id="panel">
+  <div class="box">
+    <h3>1. Select Part</h3>
+    <div id="partBtns" class="parts"></div>
+  </div>
+
+  <div class="box">
+    <h3>2. Fine-Tune Selected Part</h3>
+    <div id="mainCtrls"></div>
+    <div id="talonExtras" style="margin-top:10px; padding-top:8px; border-top:1px solid #3f362b; display:none;">
+      <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; margin-bottom:8px;">
+        <input id="cInFront" type="checkbox"> Draw talons IN FRONT of body
+      </label>
+      <div id="talonCtrls"></div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>3. Live Preview Controls</h3>
+    <div class="checks">
+      <label><input id="cFlip" type="checkbox"> Flip Left/Right</label>
+      <label><input id="cLock" type="checkbox"> Lock Feet to Line</label>
+      <label><input id="cFlap" type="checkbox"> Animate Flap</label>
+      <label><input id="cBlink" type="checkbox"> Blink Eyes</label>
+      <label><input id="cDots" type="checkbox" checked> Show Pivots</label>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>4. Export for agy</h3>
+    <textarea id="out" readonly></textarea>
+    <div style="display:flex; gap:6px; margin-top:6px;">
+      <button id="btnCopy" class="active" style="flex:1;">Copy Coordinates for agy</button>
+      <button id="btnReset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ASSET_DIR = "app/src/main/res/drawable-nodpi/";
+const STORAGE_KEY = "cartographer_owl_rig_v1";
+const ZOOM = 1.65;
+
+const DEFAULTS = {
+  front: {
+    label: "Front", body: "owl_body_front",
+    parts: {
+      head:   { file: "owl_head_front", blink: "owl_head_front_blink", ax: 0.50, ay: 0.16, px: 0.50, py: 0.82, scale: 1.0, rot: 0 },
+      talons: { file: "owl_talons_front", ax: 0.50, ay: 0.74, px: 0.50, py: 0.12, scale: 1.0, rot: 0, inFront: true, fx: 0.50, fy: 0.88 }
+    }
+  },
+  q3: {
+    label: "3/4", body: "owl_body_3q",
+    parts: {
+      head:   { file: "owl_head_3q", ax: 0.60, ay: 0.21, px: 0.52, py: 0.86, scale: 1.0, rot: 0 },
+      talons: { file: "owl_talons_perch_3q", ax: 0.62, ay: 0.75, px: 0.42, py: 0.16, scale: 1.0, rot: 0, inFront: false, fx: 0.50, fy: 0.88 }
+    }
+  },
+  takeoff: {
+    label: "Takeoff", body: "owl_body_takeoff",
+    parts: {
+      head:      { file: "owl_head_side", blink: "owl_head_side_blink", ax: 0.80, ay: 0.21, px: 0.36, py: 0.68, scale: 1.0, rot: 0 },
+      talons:    { file: "owl_talons_open", ax: 0.57, ay: 0.77, px: 0.44, py: 0.14, scale: 1.0, rot: 0, inFront: false, fx: 0.50, fy: 0.90 },
+      wing_near: { file: "owl_wing_near", ax: 0.60, ay: 0.38, px: 0.91, py: 0.34, scale: 1.0, rot: 28 },
+      wing_far:  { file: "owl_wing_far",  ax: 0.65, ay: 0.30, px: 0.09, py: 0.34, scale: 1.0, rot: -32 }
+    }
+  },
+  fly: {
+    label: "Flying", body: "owl_body_fly",
+    parts: {
+      head:      { file: "owl_head_side", blink: "owl_head_side_blink", ax: 0.89, ay: 0.36, px: 0.36, py: 0.68, scale: 1.0, rot: 0 },
+      talons:    { file: "owl_talons_tucked", ax: 0.48, ay: 0.76, px: 0.68, py: 0.22, scale: 1.0, rot: 0, inFront: false, fx: 0.20, fy: 0.85 },
+      wing_near: { file: "owl_wing_near", ax: 0.63, ay: 0.32, px: 0.91, py: 0.34, scale: 1.0, rot: 0 },
+      wing_far:  { file: "owl_wing_far",  ax: 0.66, ay: 0.28, px: 0.09, py: 0.34, scale: 1.0, rot: 0 }
+    }
+  }
+};
+
+const MAIN_SPECS = [
+  { key: "ax",    label: "Body Anchor X", min: -0.2, max: 1.2, step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "ay",    label: "Body Anchor Y", min: -0.2, max: 1.2, step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "px",    label: "Part Pivot X",  min: 0,    max: 1,   step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "py",    label: "Part Pivot Y",  min: 0,    max: 1,   step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "scale", label: "Part Scale",    min: 0.5,  max: 1.6, step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "rot",   label: "Test Rotation°",min: -60,  max: 60,  step: 0.5,   nudge: 1,     dec: 1 },
+];
+const TALON_SPECS = [
+  { key: "fx", label: "Foot Contact X", min: 0, max: 1, step: 0.001, nudge: 0.005, dec: 3 },
+  { key: "fy", label: "Foot Contact Y", min: 0, max: 1, step: 0.001, nudge: 0.005, dec: 3 },
+];
+
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || structuredClone(DEFAULTS);
+let curPose = "front", curPart = "head";
+const imgs = {}, uiCtrls = {};
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+const files = new Set();
+Object.values(DEFAULTS).forEach(p => {
+  files.add(p.body);
+  Object.values(p.parts).forEach(pt => { files.add(pt.file); if (pt.blink) files.add(pt.blink); });
+});
+files.forEach(name => {
+  const im = new Image();
+  im.src = `${ASSET_DIR}${name}.png?t=${Date.now()}`;
+  imgs[name] = im;
+});
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateExport(); }
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const snap = (v, step) => Math.round(v / step) * step;
+
+function setSliderVisual(ctrl, val) {
+  const pct = clamp((val - ctrl.spec.min) / (ctrl.spec.max - ctrl.spec.min), 0, 1) * 100;
+  ctrl.fill.style.width = pct + "%";
+  ctrl.thumb.style.left = pct + "%";
+}
+
+function buildControls(container, specs) {
+  specs.forEach(spec => {
+    const wrap = document.createElement("div");
+    wrap.className = "ctrl";
+    wrap.innerHTML = `
+      <div class="row">
+        <span>${spec.label}</span>
+        <div class="numWrap">
+          <button class="nudge" data-dir="-1">−</button>
+          <input class="num" type="text" inputmode="decimal">
+          <button class="nudge" data-dir="1">+</button>
+        </div>
+      </div>
+      <div class="track"><div class="rail"><div class="fill"></div><div class="thumb"></div></div></div>`;
+    container.appendChild(wrap);
+
+    const input = wrap.querySelector(".num");
+    const track = wrap.querySelector(".track");
+    const fill = wrap.querySelector(".fill");
+    const thumb = wrap.querySelector(".thumb");
+    const ctrl = { spec, input, track, fill, thumb };
+    uiCtrls[spec.key] = ctrl;
+
+    const applyVal = (v, updateInput = true) => {
+      const rounded = +snap(v, spec.step).toFixed(spec.dec);
+      state[curPose].parts[curPart][spec.key] = rounded;
+      setSliderVisual(ctrl, rounded);
+      if (updateInput) input.value = rounded.toFixed(spec.dec);
+      save();
+    };
+
+    // Pointer-captured custom slider: NEVER snaps back when cursor leaves track
+    let dragInfo = null;
+    track.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (document.activeElement) document.activeElement.blur();
+      track.setPointerCapture(e.pointerId);
+      const rect = track.getBoundingClientRect();
+      const raw = spec.min + clamp((e.clientX - rect.left) / rect.width, 0, 1) * (spec.max - spec.min);
+      dragInfo = { startX: e.clientX, startVal: e.shiftKey ? state[curPose].parts[curPart][spec.key] : raw, rect };
+      if (!e.shiftKey) applyVal(raw);
+    });
+    track.addEventListener("pointermove", e => {
+      if (!dragInfo) return;
+      let val;
+      if (e.shiftKey) {
+        const dx = (e.clientX - dragInfo.startX) / dragInfo.rect.width;
+        val = clamp(dragInfo.startVal + dx * (spec.max - spec.min) * 0.1, spec.min, spec.max);
+      } else {
+        const t = clamp((e.clientX - dragInfo.rect.left) / dragInfo.rect.width, 0, 1);
+        val = spec.min + t * (spec.max - spec.min);
+      }
+      applyVal(val);
+    });
+    const endDrag = e => {
+      if (!dragInfo) return;
+      if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId);
+      dragInfo = null;
+    };
+    track.addEventListener("pointerup", endDrag);
+    track.addEventListener("pointercancel", endDrag);
+
+    // Direct numeric typing (doesn't overwrite while typing)
+    input.addEventListener("input", () => {
+      const v = parseFloat(input.value);
+      if (!Number.isFinite(v)) return;
+      state[curPose].parts[curPart][spec.key] = v;
+      setSliderVisual(ctrl, v);
+      save();
+    });
+    input.addEventListener("blur", () => {
+      const cur = state[curPose].parts[curPart][spec.key];
+      input.value = Number(cur).toFixed(spec.dec);
+    });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+
+    // +/- nudge buttons (hold Shift for single 0.001 step)
+    wrap.querySelectorAll(".nudge").forEach(btn => {
+      btn.addEventListener("click", e => {
+        const dir = Number(btn.dataset.dir);
+        const delta = (e.shiftKey ? spec.step : spec.nudge) * dir;
+        applyVal(state[curPose].parts[curPart][spec.key] + delta);
+      });
+    });
+  });
+}
+
+buildControls($("mainCtrls"), MAIN_SPECS);
+buildControls($("talonCtrls"), TALON_SPECS);
+
+function syncControls() {
+  const p = state[curPose].parts[curPart];
+  const isT = curPart === "talons";
+  $("talonExtras").style.display = isT ? "block" : "none";
+  Object.entries(uiCtrls).forEach(([k, ctrl]) => {
+    if (p[k] === undefined) return;
+    ctrl.input.value = Number(p[k]).toFixed(ctrl.spec.dec);
+    setSliderVisual(ctrl, p[k]);
+  });
+  if (isT) $("cInFront").checked = !!p.inFront;
+}
+
+$("cInFront").addEventListener("change", e => {
+  state[curPose].parts.talons.inFront = e.target.checked;
+  save();
+});
+
+function rebuildUI() {
+  $("tabs").innerHTML = "";
+  Object.entries(state).forEach(([k, p]) => {
+    const b = document.createElement("button");
+    b.textContent = p.label;
+    if (k === curPose) b.className = "active";
+    b.onclick = () => { curPose = k; curPart = Object.keys(state[k].parts)[0]; rebuildUI(); };
+    $("tabs").appendChild(b);
+  });
+
+  $("partBtns").innerHTML = "";
+  Object.keys(state[curPose].parts).forEach(pk => {
+    const b = document.createElement("button");
+    b.textContent = pk.replace("_", " ");
+    if (pk === curPart) b.className = "active";
+    b.onclick = () => { curPart = pk; rebuildUI(); };
+    $("partBtns").appendChild(b);
+  });
+  syncControls();
+  updateExport();
+}
+
+function updateExport() {
+  const f = n => Number(n).toFixed(3) + "f";
+  let txt = "Use these exact visually-verified owl rig anchors & scales (all PNGs in res/drawable-nodpi/):\n\n";
+  Object.values(state).forEach(pose => {
+    txt += `${pose.body}:\n`;
+    Object.entries(pose.parts).forEach(([k, p]) => {
+      let line = `  - ${k} (${p.file}): bodyAnchor=(${f(p.ax)}, ${f(p.ay)}), partPivot=(${f(p.px)}, ${f(p.py)}), scale=${f(p.scale)}`;
+      if (k === "talons") line += `, inFront=${p.inFront}, footContact=(${f(p.fx)}, ${f(p.fy)})`;
+      txt += line + "\n";
+    });
+  });
+  $("out").value = txt;
+}
+
+$("btnCopy").onclick = () => {
+  navigator.clipboard.writeText($("out").value);
+  $("btnCopy").textContent = "Copied!";
+  setTimeout(() => $("btnCopy").textContent = "Copy Coordinates for agy", 1200);
+};
+$("btnReset").onclick = () => {
+  if (confirm("Reset all poses to defaults?")) { state = structuredClone(DEFAULTS); save(); rebuildUI(); }
+};
+
+// Pointer-captured canvas drag
+let cvDrag = null;
+cv.addEventListener("pointerdown", e => {
+  if (document.activeElement) document.activeElement.blur();
+  cv.setPointerCapture(e.pointerId);
+  cvDrag = { x: e.clientX, y: e.clientY };
+});
+cv.addEventListener("pointermove", e => {
+  if (!cvDrag) return;
+  const body = imgs[state[curPose].body];
+  if (!body || !body.naturalWidth) return;
+  let dx = (e.clientX - cvDrag.x) / ZOOM, dy = (e.clientY - cvDrag.y) / ZOOM;
+  cvDrag = { x: e.clientX, y: e.clientY };
+  if ($("cFlip").checked) dx = -dx;
+  const p = state[curPose].parts[curPart];
+  p.ax = +(p.ax + dx / body.naturalWidth).toFixed(4);
+  p.ay = +(p.ay + dy / body.naturalHeight).toFixed(4);
+  uiCtrls.ax.input.value = p.ax.toFixed(3); setSliderVisual(uiCtrls.ax, p.ax);
+  uiCtrls.ay.input.value = p.ay.toFixed(3); setSliderVisual(uiCtrls.ay, p.ay);
+  save();
+});
+const endCvDrag = e => {
+  if (!cvDrag) return;
+  if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+  cvDrag = null;
+};
+cv.addEventListener("pointerup", endCvDrag);
+cv.addEventListener("pointercancel", endCvDrag);
+
+window.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)) return;
+  const body = imgs[state[curPose].body];
+  if (!body || !body.naturalWidth) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 5 : 1;
+  let dx = (e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0);
+  let dy = (e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0);
+  if ($("cFlip").checked) dx = -dx;
+  const p = state[curPose].parts[curPart];
+  p.ax = +(p.ax + dx / body.naturalWidth).toFixed(4);
+  p.ay = +(p.ay + dy / body.naturalHeight).toFixed(4);
+  uiCtrls.ax.input.value = p.ax.toFixed(3); setSliderVisual(uiCtrls.ax, p.ax);
+  uiCtrls.ay.input.value = p.ay.toFixed(3); setSliderVisual(uiCtrls.ay, p.ay);
+  save();
+});
+
+function drawPart(p, bx, by, bw, bh, rotOverride = null) {
+  const fname = ($("cBlink").checked && p.blink) ? p.blink : p.file;
+  const im = imgs[fname];
+  if (!im || !im.naturalWidth) return null;
+  const pw = im.naturalWidth * p.scale, ph = im.naturalHeight * p.scale;
+  const ax = bx + bw * p.ax, ay = by + bh * p.ay;
+  const deg = rotOverride !== null ? rotOverride : p.rot;
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(deg * Math.PI / 180);
+  ctx.drawImage(im, -pw * p.px, -ph * p.py, pw, ph);
+  ctx.restore();
+  return { ax, ay };
+}
+
+function render(ts) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const pose = state[curPose];
+  const body = imgs[pose.body];
+  if (!body || !body.naturalWidth) { requestAnimationFrame(render); return; }
+
+  const bw = body.naturalWidth, bh = body.naturalHeight;
+  const perchX = cv.width / 2, perchY = 435;
+  const t = pose.parts.talons, tImg = imgs[t.file];
+
+  let bx = (perchX / ZOOM) - bw / 2, by = (cv.height / 2 / ZOOM) - bh / 2;
+  if ($("cLock").checked && tImg && tImg.naturalWidth) {
+    const tw = tImg.naturalWidth * t.scale, th = tImg.naturalHeight * t.scale;
+    const footLocalX = bw * t.ax - tw * t.px + tw * t.fx;
+    const footLocalY = bh * t.ay - th * t.py + th * t.fy;
+    bx = (perchX / ZOOM) - footLocalX;
+    by = (perchY / ZOOM) - footLocalY;
+  }
+
+  ctx.strokeStyle = "rgba(180, 65, 45, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(30, perchY); ctx.lineTo(cv.width - 30, perchY); ctx.stroke();
+
+  const phase = (ts / 1000) * Math.PI * 2 * 3.5;
+  const flap = $("cFlap").checked;
+  const nearRot = flap ? Math.sin(phase) * 35 : null;
+  const farRot  = flap ? -6.5 + Math.sin(phase - 0.25) * -31.5 : null;
+
+  ctx.save();
+  if ($("cFlip").checked) { ctx.translate(perchX, 0); ctx.scale(-1, 1); ctx.translate(-perchX, 0); }
+  ctx.scale(ZOOM, ZOOM);
+
+  const dots = [];
+  if (pose.parts.wing_far) dots.push(["wing_far", drawPart(pose.parts.wing_far, bx, by, bw, bh, farRot)]);
+  if (!t.inFront) dots.push(["talons", drawPart(t, bx, by, bw, bh)]);
+  ctx.drawImage(body, bx, by, bw, bh);
+  if (t.inFront) dots.push(["talons", drawPart(t, bx, by, bw, bh)]);
+  if (pose.parts.wing_near) dots.push(["wing_near", drawPart(pose.parts.wing_near, bx, by, bw, bh, nearRot)]);
+  if (pose.parts.head) dots.push(["head", drawPart(pose.parts.head, bx, by, bw, bh)]);
+
+  if ($("cDots").checked) {
+    dots.forEach(([k, info]) => {
+      if (!info) return;
+      ctx.fillStyle = k === curPart ? "#e63946" : "#2a6f97";
+      ctx.beginPath(); ctx.arc(info.ax, info.ay, k === curPart ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+    if (tImg && tImg.naturalWidth) {
+      const tw = tImg.naturalWidth * t.scale, th = tImg.naturalHeight * t.scale;
+      const fx = bx + bw * t.ax - tw * t.px + tw * t.fx;
+      const fy = by + bh * t.ay - th * t.py + th * t.fy;
+      ctx.fillStyle = "#b53324";
+      ctx.beginPath(); ctx.arc(fx, fy, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+  requestAnimationFrame(render);
+}
+
+rebuildUI();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

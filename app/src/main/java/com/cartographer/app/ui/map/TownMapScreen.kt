@@ -1,10 +1,19 @@
 package com.cartographer.app.ui.map
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,12 +23,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cartographer.app.assets.AssetResolver
 import com.cartographer.app.assets.AssetResolver.Keys
 import com.cartographer.app.data.LessonNodeSpec
 import com.cartographer.app.ui.ledger.FieldLedgerSheet
 import com.cartographer.app.ui.ledger.SettingsSheet
+import com.cartographer.app.ui.theme.CartographerColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,6 +53,7 @@ fun TownMapScreen(
     pendingReturnEvent: MapReturnEvent? = null,
     onConsumeReturnEvent: () -> Unit = {},
     onStartNode: (LessonNodeSpec, Int) -> Unit,
+    onOpenHome: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -49,6 +66,14 @@ fun TownMapScreen(
     var fillOverrideFraction by remember { mutableStateOf<Float?>(null) }
     var holdOwlAtNodeId by remember { mutableStateOf<String?>(null) }
     var guideReplayToken by remember { mutableIntStateOf(0) }
+
+    // Debug-only owl rig overlay toggle (default false)
+    val context = LocalContext.current
+    val isDebugBuild = remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+    var owlDebugOverlay by remember { mutableStateOf(false) }
+    var owlDebugPose by remember { mutableStateOf(OwlDebugPose.LIVE) }
 
     // Frame launch state once data is ready: 1.2x centered on the Owl mascot's perch
     LaunchedEffect(uiState.isReady, uiState.owlNode?.id) {
@@ -140,12 +165,15 @@ fun TownMapScreen(
             cameraState = cameraState,
             resolver = resolver,
             onNodeTapped = { node -> viewModel.onNodeTapped(node) },
+            onOpenHome = onOpenHome,
             onBackgroundTapped = { viewModel.onMapBackgroundTapped() },
             onHoveredNodeChanged = { nodeId -> viewModel.onHoveredNodeChanged(nodeId) },
             fillOverrideNodeId = fillOverrideNodeId,
             fillOverrideFraction = fillOverrideFraction,
             holdOwlAtNodeId = holdOwlAtNodeId,
-            guideReplayToken = guideReplayToken
+            guideReplayToken = guideReplayToken,
+            debugOverlayEnabled = owlDebugOverlay,
+            debugPoseOverride = if (owlDebugOverlay) owlDebugPose else OwlDebugPose.LIVE
         )
 
         // 2. Minimal floating HUD (24dp bezel safety inset)
@@ -154,8 +182,6 @@ fun TownMapScreen(
             cameraState = cameraState,
             resolver = resolver,
             onOpenLedger = { viewModel.setLedgerOpen(true) },
-            onToggleProgressPeek = { viewModel.toggleProgressPeek() },
-            onSelectPeekMode = { viewModel.setProgressPeekMode(it) },
             onRecenterOwl = {
                 val owl = uiState.owlNode
                 if (owl != null) {
@@ -223,6 +249,55 @@ fun TownMapScreen(
         // 6. One-time skippable parchment S Pen Check overlay on first launch
         if (uiState.showSPenCheckOverlay) {
             SPenCheckOverlay(onDismiss = { viewModel.completeSPenCheck() })
+        }
+
+        // 7. Debug-only owl rig calibration overlay toggle & pose cycler (default OFF)
+        if (isDebugBuild) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (owlDebugOverlay) Color(0xFFD23232).copy(alpha = 0.88f)
+                            else CartographerColors.ParchmentBase.copy(alpha = 0.72f)
+                        )
+                        .border(1.dp, CartographerColors.InkSepia.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { owlDebugOverlay = !owlDebugOverlay }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (owlDebugOverlay) "Rig Debug: ON" else "Rig Debug",
+                        color = if (owlDebugOverlay) Color.White else CartographerColors.InkSepia,
+                        fontSize = 11.sp
+                    )
+                }
+                if (owlDebugOverlay) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CartographerColors.ParchmentBase.copy(alpha = 0.88f))
+                            .border(1.dp, CartographerColors.InkSepia.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                val values = OwlDebugPose.entries
+                                val nextIdx = (owlDebugPose.ordinal + 1) % values.size
+                                owlDebugPose = values[nextIdx]
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Pose: ${owlDebugPose.label}",
+                            color = CartographerColors.InkSepia,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
         }
     }
 }

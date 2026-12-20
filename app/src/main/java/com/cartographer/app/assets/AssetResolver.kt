@@ -171,6 +171,7 @@ class AssetResolver(private val context: Context) {
         const val OWL_PERCH_IDLE = "owl_perch_idle"
         const val OWL_PERCH_BLINK = "owl_perch_blink"
         const val OWL_GLIDE = "owl_glide"
+        const val OWL_SPRITESHEET = "owl_spritesheet"
         const val STAMP_WAX_SEAL = "stamp_wax_seal"
         const val MAP_COMPASS_ROSE = "map_compass_rose"
         const val PROP_TREE_01 = "prop_tree_01"

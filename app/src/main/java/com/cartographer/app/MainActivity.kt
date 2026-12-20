@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cartographer.app.data.LessonNodeSpec
 import com.cartographer.app.ui.canvas.DraftingScreen
 import com.cartographer.app.ui.canvas.DraftingViewModel
+import com.cartographer.app.ui.home.HomeScreen
 import com.cartographer.app.ui.map.MapReturnEvent
 import com.cartographer.app.ui.map.MapViewModel
 import com.cartographer.app.ui.map.TownMapScreen
@@ -40,24 +41,34 @@ class MainActivity : ComponentActivity() {
                 var activeSession by remember { mutableStateOf<ActiveDraftingSession?>(null) }
                 var pendingReturnEvent by remember { mutableStateOf<MapReturnEvent?>(null) }
                 var sessionCounter by remember { mutableStateOf(0) }
+                var showHomeScreen by remember { mutableStateOf(false) }
 
                 val currentSession = activeSession
                 if (currentSession == null) {
-                    TownMapScreen(
-                        viewModel = mapViewModel,
-                        resolver = appContainer.assetResolver,
-                        pendingReturnEvent = pendingReturnEvent,
-                        onConsumeReturnEvent = { pendingReturnEvent = null },
-                        onStartNode = { node, stageIndex ->
-                            pendingReturnEvent = null
-                            sessionCounter += 1
-                            activeSession = ActiveDraftingSession(
-                                node = node,
-                                stageIndex = stageIndex,
-                                sessionKey = sessionCounter
-                            )
-                        }
-                    )
+                    if (showHomeScreen) {
+                        HomeScreen(
+                            viewModel = mapViewModel,
+                            resolver = appContainer.assetResolver,
+                            onOpenMap = { showHomeScreen = false }
+                        )
+                    } else {
+                        TownMapScreen(
+                            viewModel = mapViewModel,
+                            resolver = appContainer.assetResolver,
+                            pendingReturnEvent = pendingReturnEvent,
+                            onConsumeReturnEvent = { pendingReturnEvent = null },
+                            onStartNode = { node, stageIndex ->
+                                pendingReturnEvent = null
+                                sessionCounter += 1
+                                activeSession = ActiveDraftingSession(
+                                    node = node,
+                                    stageIndex = stageIndex,
+                                    sessionKey = sessionCounter
+                                )
+                            },
+                            onOpenHome = { showHomeScreen = true }
+                        )
+                    }
                 } else {
                     val draftingViewModel: DraftingViewModel = viewModel(
                         key = "drafting_${currentSession.node.id}_${currentSession.sessionKey}",

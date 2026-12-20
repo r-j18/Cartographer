@@ -68,8 +68,6 @@ fun MapHud(
     cameraState: MapCameraState,
     resolver: AssetResolver,
     onOpenLedger: () -> Unit,
-    onToggleProgressPeek: () -> Unit,
-    onSelectPeekMode: (ProgressPeekMode) -> Unit,
     onRecenterOwl: () -> Unit,
     onOpenSettings: () -> Unit,
     onJumpToDistrict: (DistrictSpec) -> Unit,
@@ -104,64 +102,32 @@ fun MapHud(
             modifier = Modifier.align(Alignment.TopStart)
         )
 
-        // Top-Right: Utility Trio (Pencil Progress Peek, Recenter Compass, Settings Gear)
-        Column(
-            horizontalAlignment = Alignment.End,
+        // Top-Right: Recenter Compass & Settings Gear
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.align(Alignment.TopEnd)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HudIconButton(
-                    resolver = resolver,
-                    iconKey = Keys.IC_PENCIL_PEEK,
-                    contentDescription = "Progress Peek",
-                    isActive = uiState.isProgressPeekOpen,
-                    tint = if (uiState.isProgressPeekOpen) CartographerColors.AccentSage else CartographerColors.InkSepia,
-                    onClick = {
-                        resolver.playSfx(Keys.SFX_PAPER_TAP, enabled = uiState.preferences.audioEnabled)
-                        onToggleProgressPeek()
-                    }
-                )
-                HudIconButton(
-                    resolver = resolver,
-                    iconKey = Keys.IC_COMPASS_RECENTER,
-                    contentDescription = "Recenter on Owl",
-                    tint = CartographerColors.InkSepia,
-                    onClick = {
-                        resolver.playSfx(Keys.SFX_PENCIL_TICK, enabled = uiState.preferences.audioEnabled)
-                        onRecenterOwl()
-                    }
-                )
-                HudIconButton(
-                    resolver = resolver,
-                    iconKey = Keys.IC_SETTINGS_GEAR,
-                    contentDescription = "Settings",
-                    tint = CartographerColors.InkSepia,
-                    onClick = {
-                        resolver.playSfx(Keys.SFX_PAPER_TAP, enabled = uiState.preferences.audioEnabled)
-                        onOpenSettings()
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Hidden Progress Peek Popover (ONLY place percentages appear!)
-            AnimatedVisibility(
-                visible = uiState.isProgressPeekOpen,
-                enter = fadeIn() + scaleIn(initialScale = 0.94f),
-                exit = fadeOut() + scaleOut(targetScale = 0.94f)
-            ) {
-                ProgressPeekPopover(
-                    unitId = uiState.currentUnitId,
-                    unitPercent = uiState.currentUnitPercent,
-                    totalPercent = uiState.totalProgressPercent,
-                    mode = uiState.progressPeekMode,
-                    onModeSelected = onSelectPeekMode
-                )
-            }
+            HudIconButton(
+                resolver = resolver,
+                iconKey = Keys.IC_COMPASS_RECENTER,
+                contentDescription = "Recenter on Owl",
+                tint = CartographerColors.InkSepia,
+                onClick = {
+                    resolver.playSfx(Keys.SFX_PENCIL_TICK, enabled = uiState.preferences.audioEnabled)
+                    onRecenterOwl()
+                }
+            )
+            HudIconButton(
+                resolver = resolver,
+                iconKey = Keys.IC_SETTINGS_GEAR,
+                contentDescription = "Settings",
+                tint = CartographerColors.InkSepia,
+                onClick = {
+                    resolver.playSfx(Keys.SFX_PAPER_TAP, enabled = uiState.preferences.audioEnabled)
+                    onOpenSettings()
+                }
+            )
         }
 
         // Inline quiet cue after 1st tap on an UNEXPLORED landmark

@@ -306,7 +306,7 @@ object ParchmentShaders {
     fun loadDraftingGrainTileShader(resolver: AssetResolver?): BitmapShader? {
         val imageBitmap = resolver?.loadImageBitmap(Keys.TEX_DRAFTING_GRAIN) ?: return null
         val bitmap: Bitmap = imageBitmap.asAndroidBitmap()
-        return BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        return BitmapShader(bitmap, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
     }
 
     fun configureParchmentWorldShader(
@@ -353,12 +353,29 @@ object ParchmentShaders {
     }
 
     /**
-     * Loads a world-pinned repeating [BitmapShader] for `tex_parchment_tile` when present in `res/drawable-nodpi/`.
+     * Loads a world-pinned mirrored [BitmapShader] for `tex_parchment_tile` when present in `res/drawable-nodpi/`.
      */
     fun loadParchmentTileShader(resolver: AssetResolver?): BitmapShader? {
         val imageBitmap = resolver?.loadImageBitmap(Keys.TEX_PARCHMENT_TILE) ?: return null
         val bitmap: Bitmap = imageBitmap.asAndroidBitmap()
-        return BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        return BitmapShader(bitmap, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
+    }
+
+    /**
+     * Loads a non-tiling [BitmapShader] for `tex_parchment_creases` stretched once across [worldSize]x[worldSize]
+     * using [Shader.TileMode.CLAMP].
+     */
+    fun loadParchmentCreasesShader(resolver: AssetResolver?, worldSize: Float): BitmapShader? {
+        val imageBitmap = resolver?.loadImageBitmap(Keys.TEX_PARCHMENT_CREASES) ?: return null
+        val bitmap: Bitmap = imageBitmap.asAndroidBitmap()
+        val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        if (bitmap.width > 0 && bitmap.height > 0) {
+            val matrix = Matrix().apply {
+                setScale(worldSize / bitmap.width.toFloat(), worldSize / bitmap.height.toFloat())
+            }
+            shader.setLocalMatrix(matrix)
+        }
+        return shader
     }
 
     fun updateTileShaderMatrix(
